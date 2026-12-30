@@ -1,0 +1,121 @@
+# Aura Voice
+
+![Go 4 speaks, Go 5 echoes](docs/linked.jpg)
+
+**[Hướng dẫn tiếng Việt](README.vi.md)**
+
+A Windows app that controls JBL portable speakers over Bluetooth: Auracast linking, volume, equalizer and battery, without
+a phone. Written in Rust (WinRT Bluetooth, Tauri v2). Interface in English and Vietnamese.
+
+Made for a **JBL Go 4 + JBL Go 5** pair, the only speakers it was tested on. Unofficial: not affiliated with JBL or Harman.
+
+## Install
+
+1. Pair both speakers in Windows: **Settings > Bluetooth & devices > Add device**.
+2. Download the zip from [Releases](../../releases/latest) and unzip it.
+3. Right-click `install.ps1` and choose **Run with PowerShell**.
+
+It installs to `%LOCALAPPDATA%\Aura Voice` without administrator rights, adds Start menu and desktop shortcuts and starts the
+app. The app is not signed, so Windows may warn you the first time.
+
+To remove it, turn off **Start with Windows** in Settings, quit the app from the tray, then delete the shortcuts,
+`%LOCALAPPDATA%\Aura Voice` and `%APPDATA%\Aura Voice` (settings and log).
+
+## Use
+
+### Link the speakers
+
+Switch both speakers on. When Windows has connected them, Aura Voice links them by itself, usually within seconds.
+
+![The main window with numbers](docs/guide-linked.jpg)
+
+1. **Red** is the speaker that plays the PC's sound and transmits it.
+2. **Blue** is a speaker that echoes it over Auracast. The ring around each speaker is its battery.
+3. **Volume and mute.** While linked, this one sets the level for the group; a receiving speaker also has its own buttons.
+4. **Media keys** for whatever is playing on the PC.
+5. **Unlink speakers** turns Auracast off on all of them.
+
+### Choose which one transmits
+
+![Two speakers apart, with numbers](docs/guide-apart.jpg)
+
+1. **Drag one speaker onto the other.** The one you drag transmits.
+2. Or press **Link speakers**: the main speaker chosen in Settings transmits.
+
+### Equalizer and speaker options
+
+Click a speaker to open its panel.
+
+![The panel of a speaker, with numbers](docs/guide-panel.jpg)
+
+1. **Presets** apply at once.
+2. **Your own sound:** pull the string at any point, then press **Apply to speaker**.
+3. **Transmit from here** makes this speaker the transmitting one.
+4. **Turn off Auracast** takes only this speaker out of the group.
+5. **Disconnect audio** frees the speaker for a phone. The app leaves it alone until you connect it again.
+
+**A linked Go 4 ignores equalizer changes.** Pick a preset, then press the Auracast button on the speaker once: the app sets the
+preset and links the speakers again.
+
+### Settings
+
+![Settings, with numbers](docs/guide-settings.jpg)
+
+1. **Language:** English or Vietnamese.
+2. **Main speaker:** the one that transmits when the app links by itself.
+3. **Automatic linking and reconnection.**
+4. **Close to tray:** the app keeps linking and watching batteries with the window closed.
+5. **Low battery notification**, off or on, with its level further down.
+
+## When something does not work
+
+| What you see | What to do |
+|---|---|
+| "... is not accepting control right now" | Press the Auracast button on that speaker once, or switch it off and on |
+| A speaker is on but not listed | Check that Windows shows it as connected, then press **Refresh** |
+| The Go 4 stops transmitting | It does so about 10 s after the PC goes silent, and starts again with the next sound |
+| Linking takes long after a crash | A speaker can refuse control for about 20 s after a cut connection. The app keeps trying |
+
+**Log** at the top of the window shows every step; the file is `%APPDATA%\Aura Voice\aura-voice.log`.
+
+## Speakers
+
+The 37 products in the JBL Portable app's list are recognised by name and colour. "Recognised" is not "tested":
+
+| | Models |
+|---|---|
+| Tested | Go 4, Go 5 |
+| Auracast, not tested | Xtreme 4, Xtreme 5, Flip 7, Charge 6, Clip 5, Go 4 Duo, Grip, Boombox 4, Tuner 3, Flip Essential 3 SE, Charge Essential 3 SE |
+| PartyBoost, not tested | Flip 5, Flip 6, Charge 5, Pulse 4, Pulse 5, Boombox 2, Boombox 3, Xtreme 3 |
+| Name and battery only | Flip 3, Flip 4, Charge 3, Charge 4, Pulse 3, Xtreme, Xtreme 2, Boombox, Charge 5 Wi-Fi, Boombox 3 Wi-Fi |
+
+The equalizer works on the Go 4 and Go 5. The Grip, Flip Essential 3 SE and Charge Essential 3 SE use the Go 5 format, not tested.
+Other models have none, because their format was never tried on a real speaker.
+
+## Build
+
+Needs Rust (stable, MSVC) and Visual Studio Build Tools with the C++ workload.
+
+```
+cargo test --workspace
+cargo build --release
+.\install.ps1
+```
+
+| Folder | Content |
+|---|---|
+| `crates/aura-link` | Bluetooth: finding speakers, the two control protocols, the model list |
+| `crates/aura-voice` | The app: automatic linking, volume, tray. `ui/` is the window, `ui/i18n.js` the translation |
+
+## Licence
+
+[MIT](LICENSE). Third-party texts are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+## Sources
+
+| Project | Licence | What Aura Voice took from it |
+|---|---|---|
+| [Auralis](https://github.com/ArthurA32/auralis) by ArthurA32 | none | The idea, and knowledge of the older `AA` protocol. Early private versions were built on its code; it was rewritten for 1.3.0 |
+| [JBLControl](https://github.com/ffrafat/JBLControl) | MIT | Go 5 equalizer, Go 4 preset blocks, the approach to volume in Windows |
+| [OpenJBL](https://github.com/NiceDayZc/openjbl) | MIT | Model and colour list, Protocol 4 framing |
+| [Unbounded](https://github.com/googlefonts/unbounded), [Be Vietnam Pro](https://github.com/bettergui/BeVietnamPro) | OFL 1.1 | Typefaces |

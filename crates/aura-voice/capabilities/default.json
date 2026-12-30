@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability.json",
+  "identifier": "default",
+  "description": "Permissions of the main window and the battery popup of Aura Voice",
+  "windows": ["main", "toast"],
+  "permissions": [
+    "core:default"
+  ]
+}

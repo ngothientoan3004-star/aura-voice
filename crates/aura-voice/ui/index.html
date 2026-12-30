@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aura Voice</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="field" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <div class="word">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#mark" /></svg>
+      <span>Aura Voice</span>
+    </div>
+    <nav>
+      <button id="restoreBtn" hidden>Restore hidden</button>
+      <button id="refreshBtn">Refresh</button>
+      <button id="logBtn">Log</button>
+      <button id="settingsBtn">Settings</button>
+    </nav>
+  </header>
+
+  <main id="stage">
+    <div class="say">
+      <h1 id="headline">Listening for speakers</h1>
+      <p id="hint">Turn on a speaker near this PC.</p>
+    </div>
+    <div id="voices"></div>
+  </main>
+
+  <footer class="foot">
+    <div class="media" id="media" hidden>
+      <button data-media="previous" title="Previous track" aria-label="Previous track"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z" /></svg></button>
+      <button data-media="playpause" title="Play / pause" aria-label="Play / pause"><svg viewBox="0 0 24 24"><path d="M4 5l8 7-8 7zM16.5 5v14M20.5 5v14" /></svg></button>
+      <button data-media="next" title="Next track" aria-label="Next track"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z" /></svg></button>
+    </div>
+    <ul id="others" class="others"></ul>
+    <button id="linkBtn" class="solid big" hidden></button>
+  </footer>
+
+  <aside id="panel" class="panel" hidden aria-labelledby="pName">
+    <header>
+      <div>
+        <h2 id="pName"></h2>
+        <p id="pSub"></p>
+      </div>
+      <button id="pClose" class="x" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button>
+    </header>
+
+    <dl class="facts">
+      <div><dt>Battery</dt><dd id="pBattery"></dd></div>
+      <div><dt>Group mode</dt><dd id="pRole"></dd></div>
+      <div><dt>Firmware</dt><dd id="pFirmware"></dd></div>
+    </dl>
+
+    <section id="eq">
+      <div class="row"><h3>Equalizer</h3><button id="eqFlat" class="text">Reset (Flat)</button></div>
+      <div id="eqPresets" class="presets"></div>
+      <svg id="eqString" viewBox="0 0 380 190"></svg>
+      <p id="eqNote" class="note"></p>
+      <button id="eqApply" class="solid">Apply to speaker</button>
+    </section>
+
+    <section>
+      <h3>Multi-Speaker Link</h3>
+      <p id="linkNote" class="note"></p>
+      <div id="linkButtons" class="buttons"></div>
+    </section>
+
+    <section id="toneRow">
+      <label class="check"><input type="checkbox" id="tone" /><span><b>Feedback sounds</b><small>Beeps on power on, power off and Bluetooth pairing</small></span></label>
+    </section>
+
+    <section id="renameRow">
+      <h3>Speaker name</h3>
+      <div class="row"><input type="text" id="renameInput" maxlength="32" aria-label="Speaker name" /><button id="renameBtn">Rename</button></div>
+    </section>
+
+    <section class="buttons">
+      <button id="pRead">Read again</button>
+      <button id="pDisconnect">Disconnect control</button>
+      <button id="pRemove">Remove speaker from list</button>
+    </section>
+  </aside>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Settings</h2>
+      <p class="note" id="version"></p>
+      <label class="field"><b>Language</b>
+        <select id="cfgLanguage"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label>
+      <label class="check"><input type="checkbox" id="cfgRings" /><span><b>Sound rings travel across the window</b><small>Off: they stay in place and swell with the music</small></span></label>
+      <label class="field"><span><b>Main speaker (transmits Auracast)</b><small>Speakers remember their Auracast role after power-off, and a receiver ignores the PC. Pick the speaker you play the PC on so it always transmits.</small></span>
+        <select id="cfgMainSpeaker"></select></label>
+      <label class="check"><input type="checkbox" id="cfgAutoAuracast" /><span><b>Auto-start Auracast when both speakers connect</b></span></label>
+      <label class="check"><input type="checkbox" id="cfgAutoReconnect" /><span><b>Reconnect speakers to this PC automatically</b></span></label>
+      <label class="check"><input type="checkbox" id="cfgStartWindows" /><span><b>Start with Windows</b><small>Opens quietly in the tray at startup to monitor batteries</small></span></label>
+      <label class="check"><input type="checkbox" id="cfgMinimizeTray" /><span><b>Minimize to tray on close</b><small>Closes the window to save RAM and keeps only the monitor running in the background</small></span></label>
+      <label class="check"><input type="checkbox" id="cfgMonitorOthers" /><span><b>Monitor headphones and other Bluetooth devices</b></span></label>
+      <label class="check"><input type="checkbox" id="cfgBatteryAlert" /><span><b>Low battery notification</b></span></label>
+      <label class="field"><b>Alert when battery reaches:</b>
+        <select id="cfgThreshold"><option value="10">10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option></select></label>
+      <div class="buttons end">
+        <button type="button" id="cfgTest" class="text">Test notification</button>
+        <button type="button" id="cfgTray" class="text">Go to tray</button>
+        <button value="cancel">Close</button>
+        <button type="button" id="cfgSave" class="solid">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="log">
+    <form method="dialog"><div class="row"><h2>Bluetooth log</h2><button>Close</button></div></form>
+    <pre id="logBody"></pre>
+  </dialog>
+
+  <p id="toast" role="status" hidden></p>
+
+  <!-- Two voices: where the red rings meet the blue ones they print a darker third colour. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 64 64">
+      <clipPath id="tile"><rect width="64" height="64" rx="15" /></clipPath>
+      <g clip-path="url(#tile)" style="isolation:isolate">
+        <rect width="64" height="64" fill="#fdeceb" />
+        <g fill="none" stroke="#d8102a" stroke-width="4.6" style="mix-blend-mode:multiply"><circle cx="22" cy="32" r="7" fill="#d8102a" stroke="none" /><circle cx="22" cy="32" r="15" /><circle cx="22" cy="32" r="25" /><circle cx="22" cy="32" r="35" /></g>
+        <g fill="none" stroke="#1f34d6" stroke-width="4.6" style="mix-blend-mode:multiply"><circle cx="42" cy="32" r="7" fill="#1f34d6" stroke="none" /><circle cx="42" cy="32" r="15" /><circle cx="42" cy="32" r="25" /><circle cx="42" cy="32" r="35" /></g>
+      </g>
+    </symbol>
+  </svg>
+
+  <script src="i18n.js"></script>
+  <script src="field.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

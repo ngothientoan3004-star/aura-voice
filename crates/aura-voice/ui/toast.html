@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Aura Voice alert</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { background: transparent; }
+    #card { position: absolute; inset: 6px; display: flex; align-items: center; gap: 18px; padding: 0 20px; border-radius: 26px; background: var(--paper); cursor: pointer; overflow: hidden; }
+    #ring { width: 82px; height: 82px; flex: none; }
+    #ring circle { fill: none; stroke: var(--voice); stroke-width: 7; }
+    #ring text { font: 800 19px Display, sans-serif; text-anchor: middle; fill: var(--voice); }
+    #left { stroke-dasharray: 226; transform: rotate(-90deg); transform-origin: center; }
+    b { display: block; font: 700 17px/1.3 Display, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #words { min-width: 0; flex: 1; }
+    #time { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--voice); transform-origin: left; animation: run 7.5s linear forwards; }
+    #card:hover #time { animation-play-state: paused; }
+    @keyframes run { to { transform: scaleX(0); } }
+  </style>
+</head>
+<body>
+  <div id="card" title="Click to open Aura Voice">
+    <svg id="ring" viewBox="0 0 82 82"><circle cx="41" cy="41" r="36" opacity=".2" /><circle id="left" cx="41" cy="41" r="36" /><text id="pct" x="41" y="48"></text></svg>
+    <div id="words"><small id="head"></small><b id="name"></b><span id="msg"></span></div>
+    <button class="x" id="close" title="Close alert" aria-label="Close alert"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button>
+    <div id="time"></div>
+  </div>
+  <script src="i18n.js"></script>
+  <script>
+    const { name, percent: pct, test } = window.__ALERT;
+    const el = (id) => document.getElementById(id);
+    el("head").textContent = test ? "Aura Voice • Alert test" : "Aura Voice • Low battery";
+    el("name").textContent = name;
+    el("msg").textContent = "Please charge it soon.";
+    el("pct").textContent = `${pct}%`;
+    el("left").style.strokeDashoffset = 226 * (1 - pct / 100);
+    let done = false;
+    const once = (open) => {
+      if (done) return;
+      done = true;
+      window.__TAURI__.core.invoke("close_alert", { open }).catch(() => {});
+    };
+    el("close").addEventListener("click", (ev) => { ev.stopPropagation(); once(false); });
+    el("card").addEventListener("click", () => once(true));
+    el("time").addEventListener("animationend", () => once(false));
+  </script>
+</body>
+</html>
