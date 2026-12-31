@@ -109,7 +109,7 @@ Other models have none, because their format was never tried on a real speaker.
 
 All 37 models, and every pair of them, are run through the tests with made-up adverts and connections. That shows that the app offers
 the right things for each and does not fail; it does not show how the real speaker answers. If yours works, or does not, please open an
-[issue](../../issues) with its name and the text of the **Log**. Speakers of other brands only show their battery level.
+[issue](../../issues) or write to [ngothientoan3004@gmail.com](mailto:ngothientoan3004@gmail.com), with its name and the text of the **Log**. Speakers of other brands only show their battery level.
 
 ## Build
 
@@ -129,6 +129,14 @@ cargo build --release
 ## Licence
 
 [MIT](LICENSE). Third-party texts are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+## Contact and support
+
+Ideas and bugs: please write to [ngothientoan3004@gmail.com](mailto:ngothientoan3004@gmail.com), with the name of your speaker and the text of the **Log**.
+
+Aura Voice is free. If it is useful to you, you can support its author by scanning this VietQR code with a Vietnamese banking app:
+
+<img src="docs/support-qr.png" alt="VietQR code, Techcombank" width="280">
 
 ## Sources
 

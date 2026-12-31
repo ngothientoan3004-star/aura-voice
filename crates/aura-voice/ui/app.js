@@ -662,6 +662,7 @@ function drawLog() {
   $("logBody").textContent = snapshot.log.slice().reverse()
     .map((l) => `${new Date(l.at).toLocaleTimeString("en-GB")}  ${l.kind.padEnd(4)}  ${l.who}  ${l.text}`).join("\n");
 }
+$("supportBtn").addEventListener("click", () => $("support").showModal());
 $("logBtn").addEventListener("click", () => { drawLog(); $("log").showModal(); });
 
 const SWITCHES = {
@@ -729,3 +730,10 @@ invoke("version").then((v) => { $("version").textContent = `Version ${v}`; });
 invoke("settings").then((cfg) => { settings = cfg; draw(); }).catch(() => {});
 invoke("scenes").then(showScenes).catch(() => {});
 load().then(() => { readVolumes(); listenToPc(); });
+
+// Opens by itself once, the first time the app is used. After that only its button opens it.
+setTimeout(() => {
+  if (localStorage.getItem("supportShown") || document.querySelector("dialog[open]")) return;
+  localStorage.setItem("supportShown", "1");
+  $("support").showModal();
+}, 1500);

@@ -160,3 +160,7 @@ dialog h2 { font-size: 26px; font-weight: 800; }
 .voiceline { display: block; }
 body.busy .scenes button { opacity: .5; pointer-events: none; }
 #sceneAdd::before { content: "+\00a0"; }
+#support { width: min(440px, 92vw); }
+#support img { display: block; width: auto; height: min(400px, 46vh); margin: 14px auto; border-radius: 16px; }
+#support .mail { text-align: center; }
+#support .mail b { display: block; user-select: text; }

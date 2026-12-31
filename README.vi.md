@@ -105,6 +105,14 @@ App chỉ điều khiển loa JBL di động. Loa và tai nghe hãng khác chỉ
 | Đời cũ hơn (Flip 4, Charge 4...) | Âm lượng, pin, chế độ. Mới thử giả định |
 
 "Thử giả định" là chạy app với tín hiệu loa tự tạo, không phải loa thật. Nếu loa của bạn chạy tốt hoặc bị lỗi, hãy báo ở mục
-[Issues](../../issues), kèm tên loa và nội dung Nhật ký.
+[Issues](../../issues) hoặc qua Gmail [ngothientoan3004@gmail.com](mailto:ngothientoan3004@gmail.com), kèm tên loa và nội dung Nhật ký.
+
+## Góp ý và ủng hộ
+
+Mọi góp ý, lỗi vui lòng báo qua Gmail: [ngothientoan3004@gmail.com](mailto:ngothientoan3004@gmail.com), kèm tên loa và nội dung **Nhật ký**.
+
+Aura Voice miễn phí. Nếu thấy app hữu ích, bạn có thể ủng hộ tác giả bằng cách quét mã VietQR này trong app ngân hàng:
+
+<img src="docs/support-qr.png" alt="Mã VietQR, Techcombank" width="280">
 
 Danh sách loa, cách build, giấy phép MIT và các nguồn tham khảo: xem [README tiếng Anh](README.md#speakers).

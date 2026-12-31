@@ -68,6 +68,9 @@ const VI = {
   "Turn on a second PartyBoost speaker to play together.": "Bật thêm một loa PartyBoost nữa để cùng phát.",
   "This model cannot be linked with another speaker.": "Mẫu loa này không ghép được với loa khác.",
   "Two speakers have the same name. Rename one in Windows, so that each gets its own volume.": "Có hai loa trùng tên. Hãy đổi tên một loa trong Windows để chỉnh âm lượng riêng từng loa.",
+  "Ideas and bugs: please write to": "Mọi góp ý, lỗi vui lòng báo qua Gmail:",
+  "Support": "Ủng hộ", "Support Aura Voice": "Ủng hộ Aura Voice", "VietQR code, Techcombank": "Mã VietQR, Techcombank",
+  "Aura Voice is free. If it is useful to you, you can support its author with a transfer: scan this code with a Vietnamese banking app (VietQR).": "Aura Voice miễn phí. Nếu thấy app hữu ích, bạn có thể ủng hộ tác giả bằng cách quét mã này trong app ngân hàng (VietQR).",
   // Scenes, finding a speaker
   "Modes": "Chế độ", "Mode": "Chế độ",
   "A mode keeps the volume, the equalizer and the transmitting speaker. One click brings them back.": "Mỗi chế độ nhớ âm lượng, EQ và loa phát. Bấm một lần là các loa trở lại như lúc lưu.",
