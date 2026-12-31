@@ -36,6 +36,7 @@
       <button data-media="playpause" title="Play / pause" aria-label="Play / pause"><svg viewBox="0 0 24 24"><path d="M4 5l8 7-8 7zM16.5 5v14M20.5 5v14" /></svg></button>
       <button data-media="next" title="Next track" aria-label="Next track"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z" /></svg></button>
     </div>
+    <div class="scenes"><div id="scenes" role="group" aria-label="Modes"></div><button id="sceneAdd" class="text">Mode</button></div>
     <ul id="others" class="others"></ul>
     <button id="linkBtn" class="solid big" hidden></button>
   </footer>
@@ -79,6 +80,7 @@
     </section>
 
     <section class="buttons">
+      <button id="pLocate" title="Plays a short sound on this speaker">Find this speaker</button>
       <button id="pRead">Read again</button>
       <button id="pDisconnect">Disconnect control</button>
       <button id="pRemove">Remove speaker from list</button>
@@ -107,6 +109,19 @@
         <button type="button" id="cfgTray" class="text">Go to tray</button>
         <button value="cancel">Close</button>
         <button type="button" id="cfgSave" class="solid">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="sceneBox">
+    <form id="sceneForm">
+      <h2>Modes</h2>
+      <p class="note">A mode keeps the volume, the equalizer and the transmitting speaker. One click brings them back.</p>
+      <label class="field"><b>What are you listening to?</b><input type="text" id="sceneName" maxlength="30" placeholder="Music, a film, a podcast..." /></label>
+      <ul id="sceneList"></ul>
+      <div class="buttons end">
+        <button type="button" id="sceneClose">Close</button>
+        <button id="sceneSave" class="solid">Save mode</button>
       </div>
     </form>
   </dialog>

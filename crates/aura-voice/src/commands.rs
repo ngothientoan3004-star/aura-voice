@@ -2,9 +2,11 @@
 
 use crate::cards::Card;
 use crate::hub::Hub;
+use crate::scenes::{self, Scene};
 use crate::store::{lock, Entry, Settings};
 use crate::volume::{self, SpeakerVolumeDto as Volume};
 use crate::{group, shell, system};
+use aura_link::advert::Role;
 use aura_link::audio;
 use aura_link::control::{Mode, Outcome};
 use aura_link::headsets::Headset;
@@ -21,6 +23,7 @@ pub struct Snapshot {
     speakers: Vec<Card>,
     others: Vec<Headset>,
     hidden: usize,
+    bluetooth: bool,
     /// The PC's sound output.
     output: Option<String>,
     log: Vec<Entry>,
@@ -32,6 +35,7 @@ pub async fn snapshot(hub: TheHub<'_>) -> Reply<Snapshot> {
         speakers: hub.cards(),
         others: lock(&hub.headsets).clone(),
         hidden: hub.store.speakers().values().filter(|s| s.hidden).count(),
+        bluetooth: hub.bluetooth_is_on(),
         output: volume::default_output_name(),
         log: hub.store.recent_log(),
     })
@@ -94,6 +98,47 @@ pub async fn set_mode(hub: TheHub<'_>, id: u16, mode: Mode) -> Reply<Outcome> {
     let _turn = hub.linking.lock().await;
     hub.user_unlinked.store(true, SeqCst);
     hub.set_mode(id, mode).await
+}
+
+#[tauri::command]
+pub async fn scenes(hub: TheHub<'_>) -> Reply<Vec<Scene>> {
+    Ok(hub.store.scenes())
+}
+
+#[tauri::command]
+pub async fn save_scene(hub: TheHub<'_>, name: String) -> Reply<Vec<Scene>> {
+    let hub = hub.inner().clone();
+    aside(move || {
+        let level = |name: &str| volume::get(name).ok().map(|v| (v.level, v.muted));
+        let scene = scenes::capture(&name, &hub.cards(), level, |id| hub.note(id, |n| n.waiting_eq.clone()))?;
+        hub.store.change_scenes(|list| scenes::put(list, scene))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn delete_scene(hub: TheHub<'_>, name: String) -> Reply<Vec<Scene>> {
+    hub.store.change_scenes(|list| {
+        list.retain(|s| s.name != name);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub async fn play_scene(hub: TheHub<'_>, name: String) -> Reply<Vec<String>> {
+    let scene = hub.store.scenes().into_iter().find(|s| s.name == name).ok_or("This mode is no longer in the list.")?;
+    Ok(hub.play_scene(&scene).await)
+}
+
+/// Beeps on one speaker. A receiver only plays what its sender passes on, so there the sender beeps.
+/// Returns the name of the speaker that got the sound.
+#[tauri::command]
+pub async fn locate(hub: TheHub<'_>, id: u16) -> Reply<String> {
+    let cards = hub.cards();
+    let card = hub.card(id)?;
+    let sender = cards.iter().find(|c| card.role == Role::Receiver && c.role == Role::Sender && c.audio);
+    let name = sender.map_or(card.name, |c| c.name.clone());
+    aside(move || volume::beep(&name).map(|()| name)).await
 }
 
 #[tauri::command]

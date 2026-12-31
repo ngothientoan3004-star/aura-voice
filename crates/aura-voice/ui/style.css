@@ -148,3 +148,15 @@ dialog h2 { font-size: 26px; font-weight: 800; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { border: 3px solid var(--paper); border-radius: 9px; background: var(--soft); }
 #settings .end { position: sticky; bottom: -28px; margin: 8px -32px -28px; padding: 14px 32px 20px; background: var(--paper); }
+
+.scenes { display: flex; min-width: 0; padding: 4px; border-radius: 99px; background: var(--paper); }
+#scenes { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+#scenes button { flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-color: var(--line); }
+#sceneAdd { flex: none; padding: 12px 14px; }
+#sceneBox input { width: 230px; flex: none; }
+#sceneList { list-style: none; padding: 0; margin-top: 10px; max-height: 42vh; overflow-y: auto; }
+#sceneList li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+#sceneList b { overflow-wrap: anywhere; }
+.voiceline { display: block; }
+body.busy .scenes button { opacity: .5; pointer-events: none; }
+#sceneAdd::before { content: "+\00a0"; }

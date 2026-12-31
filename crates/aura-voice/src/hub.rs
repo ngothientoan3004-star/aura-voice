@@ -1,14 +1,15 @@
 //! Owns the connections to the speakers and carries out what the user or the watchers ask for.
 
 use crate::cards::{self, Card, Note, QuietGroup, Sources};
-use crate::group::Plan;
+use crate::group::{plan_with, Plan};
 use crate::store::{lock, now_ms, Level, Saved, Store};
+use crate::scenes::{self, Scene};
 use crate::volume;
 use aura_link::advert::Role;
 use aura_link::control::{Mode, Outcome, Speaker};
 use aura_link::headsets::Headset;
 use aura_link::models::{self, Protocol};
-use aura_link::radar::Radar;
+use aura_link::radar::{Paired, Radar};
 use std::collections::HashMap;
 use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -99,6 +100,10 @@ impl Hub {
 
     // ---------- what is known ----------
 
+    pub fn bluetooth_is_on(&self) -> bool {
+        self.radar.listens()
+    }
+
     pub fn cards(&self) -> Vec<Card> {
         let (heard, paired, saved) = (self.radar.heard(), self.radar.paired(), self.store.speakers());
         let notes = lock(&self.desks).iter().map(|(id, desk)| (*id, lock(&desk.note).clone())).collect();
@@ -121,7 +126,10 @@ impl Hub {
 
     /// Bluetooth addresses of the speakers, which are not "other devices".
     pub fn speaker_addresses(&self) -> Vec<u64> {
-        self.radar.paired().values().filter(|p| models::by_name(&p.name).is_some()).map(|p| p.address.0).collect()
+        let known = self.store.speakers();
+        // A renamed speaker is known by its tag.
+        let speaker = |id: &u16, p: &Paired| known.contains_key(id) || models::by_name(&p.name).is_some();
+        self.radar.paired().iter().filter(|(id, p)| speaker(id, p)).map(|(_, p)| p.address.0).collect()
     }
 
     /// Keeps what was learned for the next start.
@@ -444,6 +452,55 @@ impl Hub {
             Ok(to) => self.store.log("INFO", "LINK", format!("PC sound moved to {to}")),
             Err(e) => self.store.log("ERR", "LINK", format!("The PC sound stays where it is: {e}")),
         }
+    }
+
+    /// Brings a scene back. What could not be done is returned; the rest is done all the same.
+    /// Texts starting with WAITING: are not errors.
+    pub async fn play_scene(self: &Arc<Self>, scene: &Scene) -> Vec<String> {
+        let steps = scenes::steps(scene, &self.cards());
+        self.store.log("INFO", "MODE", format!("{} was chosen", scene.name));
+        let mut left: Vec<String> = steps.missing.iter().map(|name| format!("{name} is off")).collect();
+        if steps.unlink {
+            left.extend(self.unlink().await.err());
+        }
+        // Before linking, because a linked Go 4 takes no equalizer.
+        for (id, eq) in &steps.equalizers {
+            let done = match self.card(*id) {
+                Ok(card) if scenes::is_custom(eq) && card.eq_must_wait() => {
+                    Err(format!("{} takes its own equalizer only while the speakers are apart", card.name))
+                }
+                Ok(_) if scenes::is_custom(eq) => self.set_bands(*id, &eq.bands).await,
+                Ok(_) => self.set_preset(*id, &eq.name).await,
+                Err(e) => Err(e),
+            };
+            left.extend(done.err());
+        }
+        if let Some(sender) = steps.sender {
+            let done = match self.card(sender) {
+                Ok(card) if !card.audio => Err(format!("{} is not connected to this PC", card.name)),
+                Ok(_) => match plan_with(&self.cards(), sender) {
+                    Some(plan) => {
+                        let linked = self.link(&plan, true).await.map(drop);
+                        self.user_linked.store(true, SeqCst);
+                        linked
+                    }
+                    None => Err("Two Auracast speakers need to be on to link them.".into()),
+                },
+                Err(e) => Err(e),
+            };
+            left.extend(done.err());
+        }
+        let cards = self.cards();
+        for voice in &scene.voices {
+            let Some(level) = voice.volume else { continue };
+            if !cards.iter().any(|c| c.id == voice.id && c.audio) {
+                continue;
+            }
+            let (name, muted) = (voice.name.clone(), voice.muted);
+            let set = move || volume::set_level(&name, level).and_then(|_| volume::set_muted(&name, muted)).err();
+            left.extend(tauri::async_runtime::spawn_blocking(set).await.unwrap_or_else(|e| Some(e.to_string())));
+        }
+        left
     }
 
     pub async fn unlink(&self) -> Result<String, String> {

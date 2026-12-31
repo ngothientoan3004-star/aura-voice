@@ -131,19 +131,31 @@ function drawHeadline() {
   const g = group();
   const on = speakers.filter((s) => s.online);
   const names = (list) => list.map(short).join(", ");
+  const list = on.map(short).join(", ");
+  const twins = on.some((s, i) => on.findIndex((o) => o.name === s.name) < i);
   let head, hint;
-  if (!speakers.length) [head, hint] = ["Listening for speakers", "Turn on a speaker near this PC."];
+  if (snapshot.bluetooth === false && !on.length) [head, hint] = ["Bluetooth is off", "Turn it on in Windows, or plug in a Bluetooth adapter."];
+  else if (!speakers.length) [head, hint] = ["Listening for speakers", "Turn on a speaker near this PC."];
   else if (!on.length) [head, hint] = ["Every speaker is off", "Turn one on and it appears here."];
   else if (g.linked) {
     const deaf = hearing && g.to.find((s) => s.hears === false);
     if (deaf) [head, hint] = [`${short(deaf)} cannot hear ${short(g.from)} yet`, "Aura Voice brings it back by itself in a few seconds."];
-    else if (hearing) [head, hint] = [`${short(g.from)} speaks, ${names(g.to)} echoes`, "Drag another speaker onto its neighbour to let it speak instead."];
+    else if (hearing) [head, hint] = [`${short(g.from)} speaks, ${names(g.to)} ${g.to.length > 1 ? "echo" : "echoes"}`, "Drag another speaker onto its neighbour to let it speak instead."];
     else [head, hint] = [`${short(g.from)} is linked with ${names(g.to)}`, "Play something on this PC and both sound together."];
   } else if (g.list.length > 1) {
     const [a, b] = g.list;
     head = g.list.length > 2 ? `${g.list.length} speakers are apart` : `${short(a)} and ${short(b)} are apart`;
     hint = transmitter() ? "Drag one onto the other. The one you drag speaks, the other echoes." : "Connect the audio of at least one speaker to this PC first.";
-  } else [head, hint] = [`${short(on[0])} is alone`, "Turn on a second Auracast speaker to link them."];
+  } else if (on.length > 1) {
+    head = `${list} are on`;
+    hint = on.filter((s) => s.can_partyboost).length > 1 ? "Open each speaker and turn on PartyBoost to play together."
+      : "These speakers cannot be linked with each other.";
+  } else {
+    head = `${short(on[0])} is alone`;
+    hint = on[0].can_auracast ? "Turn on a second Auracast speaker to link them." : on[0].can_partyboost ? "Turn on a second PartyBoost speaker to play together."
+      : "This model cannot be linked with another speaker.";
+  }
+  if (twins) hint = "Two speakers have the same name. Rename one in Windows, so that each gets its own volume.";
   if ($("headline").dataset.t !== head) $("headline").textContent = $("headline").dataset.t = head;
   if ($("hint").dataset.t !== hint) $("hint").textContent = $("hint").dataset.t = hint;
 }
@@ -304,9 +316,15 @@ function showVolume(name) {
   }
 }
 
+// Counts the changes made here: a reading that began before one is out of date.
+let volumeChanges = 0;
+
 async function volumeCommand(command, args) {
+  volumeChanges++;
   try {
-    volumes[args.name] = await invoke(command, args);
+    const vol = await invoke(command, args);
+    volumeChanges++;
+    volumes[args.name] = vol;
     if (!pressed) showVolume(args.name);
   } catch (e) {
     say(`Error setting volume: ${e}`, true);
@@ -317,8 +335,9 @@ async function volumeCommand(command, args) {
 async function readVolumes() {
   if (document.hidden || pressed) return;
   for (const s of speakers.filter((x) => x.audio && x.role !== "Receiver")) {
+    const before = volumeChanges;
     const vol = await invoke("get_volume", { name: s.name }).catch(() => null);
-    if (pressed) return;
+    if (pressed || before !== volumeChanges) return;
     volumes[s.name] = vol;
     showVolume(s.name);
   }
@@ -377,6 +396,54 @@ $("refreshBtn").addEventListener("click", async () => { await load(); say("Speak
 $("restoreBtn").addEventListener("click", async () => {
   await invoke("show_hidden");
   await load();
+});
+
+// ---------- scenes ----------
+function showScenes(scenes) {
+  $("scenes").replaceChildren(...scenes.map((s) => {
+    const b = button(s.name, () => playScene(s));
+    b.className = "own";
+    return b;
+  }));
+  $("sceneList").replaceChildren(...scenes.map((s) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<div><b class="own">${esc(s.name)}</b><small>${describe(s)}</small></div>`;
+    li.append(button("Delete", () => invoke("delete_scene", { name: s.name }).then(showScenes, (e) => { $("sceneBox").close(); say(String(e), true); })));
+    li.lastChild.type = "button";
+    return li;
+  }));
+}
+
+const describe = (scene) => scene.voices.map((v) => {
+  const parts = [`<span>${esc(v.name)}</span>`];
+  if (scene.sender === v.id) parts.push("<span>transmits</span>");
+  if (v.volume !== null) parts.push(v.muted ? "<span>muted</span>" : `<span>${Math.round(v.volume * 100)}%</span>`);
+  if (v.eq) parts.push(`<span>${v.eq.name === "Custom" ? "own equalizer" : esc(v.eq.name)}</span>`);
+  return `<span class="voiceline">${parts.join(", ")}</span>`;
+}).join("");
+
+function playScene(s) {
+  return run("Setting the mode...", async () => {
+    const left = await invoke("play_scene", { name: s.name });
+    readVolumes();
+    if (!left.length) return "The mode is set";
+    // Only a preset waiting for a button press is no error.
+    if (left.every((t) => t.startsWith("WAITING:"))) throw left.map((t, i) => (i ? t.slice(8) : t)).join(" • ");
+    throw left.map((t) => t.replace(/^WAITING:/, "")).join(" • ");
+  });
+}
+
+$("sceneAdd").addEventListener("click", () => { $("sceneName").value = ""; $("sceneBox").showModal(); });
+$("sceneClose").addEventListener("click", () => $("sceneBox").close());
+$("sceneForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("sceneBox").close();
+  try {
+    showScenes(await invoke("save_scene", { name: $("sceneName").value }));
+    say("Mode saved");
+  } catch (e) {
+    say(String(e), true);
+  }
 });
 
 // ---------- the panel of one speaker ----------
@@ -443,6 +510,7 @@ function drawPanel() {
   $("renameRow").hidden = !s.newer;
   if (document.activeElement !== $("renameInput")) $("renameInput").value = s.name;
   text("pRead", s.open ? "Read again" : "Connect");
+  $("pLocate").hidden = !s.audio;
   $("pDisconnect").hidden = !s.open;
 
   text("linkNote", isOn(s) && !canControl(s)
@@ -567,6 +635,11 @@ $("renameBtn").addEventListener("click", () => run("Renaming the speaker...", as
   await invoke("rename", { id: open, name });
   return `Renamed to ${name}. Windows may keep the old name until you pair it again.`;
 }, "Rename failed"));
+$("pLocate").addEventListener("click", () => run("Playing a sound...", async () => {
+  const s = opened();
+  const by = await invoke("locate", { id: s.id });
+  return by === s.name && s.role !== "Sender" ? `${s.name} played the sound` : `The sound went to ${by}. Linked speakers play it together.`;
+}));
 $("pRead").addEventListener("click", () => readSpeaker("Reading from the speaker...", (free) =>
   free ? "Up to date with the speaker" : "The speaker is not accepting control right now", "Error syncing"));
 $("pDisconnect").addEventListener("click", () => run("Disconnecting control...", async () => {
@@ -654,4 +727,5 @@ async function listenToPc() {
 
 invoke("version").then((v) => { $("version").textContent = `Version ${v}`; });
 invoke("settings").then((cfg) => { settings = cfg; draw(); }).catch(() => {});
+invoke("scenes").then(showScenes).catch(() => {});
 load().then(() => { readVolumes(); listenToPc(); });

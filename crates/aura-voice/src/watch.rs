@@ -36,7 +36,7 @@ async fn tell_window(app: AppHandle, hub: Arc<Hub>) {
             shown = None;
             continue;
         }
-        let now = Some((hub.cards(), volume::default_output_name()));
+        let now = Some((hub.cards(), hub.bluetooth_is_on(), volume::default_output_name()));
         if now != shown {
             shown = now;
             let _ = app.emit("speakers-updated", ());

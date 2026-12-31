@@ -27,9 +27,33 @@ pub fn endpoint_matches(endpoint_name: &str, speaker_name: &str) -> bool {
     e == s || e.ends_with(&format!("({s})"))
 }
 
+/// The sound for finding a speaker: three rising pairs of notes, with silence before them because a
+/// Bluetooth speaker swallows the first moment after a pause. None: it is over.
+fn beep_at(t: f32) -> Option<f32> {
+    const LEAD: f32 = 0.5;
+    const NOTE: f32 = 0.16;
+    const PAIR: f32 = 0.6;
+    let since = t - LEAD;
+    if since < 0.0 {
+        return Some(0.0);
+    }
+    if since >= 3.0 * PAIR {
+        return None;
+    }
+    let (note, at) = ((since % PAIR / NOTE) as u32, since % PAIR % NOTE);
+    let pitch = match note {
+        0 => 880.0,
+        1 => 1318.5,
+        _ => return Some(0.0),
+    };
+    // Soft edges: a hard start or end clicks.
+    let edge = (at.min(NOTE - at) / 0.012).min(1.0);
+    Some(0.5 * edge * (std::f32::consts::TAU * pitch * at).sin())
+}
+
 #[cfg(windows)]
 mod imp {
-    use super::{endpoint_matches, SpeakerVolumeDto};
+    use super::{beep_at, endpoint_matches, SpeakerVolumeDto};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
     use windows::core::{IUnknown, Interface, GUID, PCWSTR};
@@ -91,6 +115,59 @@ mod imp {
             }
         };
         run().map_err(|e| e.to_string())
+    }
+
+    /// Plays the locating sound on one speaker's own output and waits for its end.
+    pub fn beep(speaker_name: &str) -> Result<(), String> {
+        let state = get(speaker_name)?;
+        if state.muted || state.level < 0.01 {
+            return Err(format!("{speaker_name} is muted. Turn its volume up first."));
+        }
+        let (device, _) = find_device(speaker_name)?;
+        let run = || -> windows::core::Result<bool> {
+            unsafe {
+                let client: IAudioClient = device.Activate(CLSCTX_ALL, None)?;
+                let format = client.GetMixFormat()?;
+                let (channels, rate, bits) = ((*format).nChannels as usize, (*format).nSamplesPerSec as f32, (*format).wBitsPerSample);
+                let ready = client.Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 5_000_000, 0, format, None);
+                CoTaskMemFree(Some(format as *const _));
+                ready?;
+                // Windows mixes in 32-bit floats; anything else would come out as noise.
+                if bits != 32 {
+                    return Ok(false);
+                }
+                let size = client.GetBufferSize()?;
+                let render: IAudioRenderClient = client.GetService()?;
+                let (mut frame, mut playing) = (0u32, true);
+                let mut started = false;
+                while playing {
+                    let free = size - client.GetCurrentPadding()?;
+                    if free > 0 {
+                        let samples = std::slice::from_raw_parts_mut(render.GetBuffer(free)? as *mut f32, free as usize * channels);
+                        for out in samples.chunks_exact_mut(channels) {
+                            let value = beep_at(frame as f32 / rate);
+                            playing = value.is_some();
+                            out.fill(value.unwrap_or(0.0));
+                            frame += 1;
+                        }
+                        render.ReleaseBuffer(free, 0)?;
+                    }
+                    if !std::mem::replace(&mut started, true) {
+                        client.Start()?;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(80));
+                }
+                // What is left in the buffer still has to be heard.
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                client.Stop()?;
+                Ok(true)
+            }
+        };
+        match run() {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(format!("Windows uses an unusual sound format for {speaker_name}")),
+            Err(e) => Err(e.to_string()),
+        }
     }
 
     /// Keeps the speaker's audio link streaming (with silence) while it exists. A JBL speaker that is
@@ -255,11 +332,22 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{default_output_name, is_audible, get, set_default_output, set_level, set_muted, watch, KeepAudioRunning};
+pub use imp::{beep, default_output_name, is_audible, get, set_default_output, set_level, set_muted, watch, KeepAudioRunning};
 
 #[cfg(test)]
 mod tests {
-    use super::endpoint_matches;
+    use super::{beep_at, endpoint_matches};
+
+    #[test]
+    fn the_locating_sound_starts_silent_never_clips_and_ends() {
+        let sound: Vec<f32> = (0..).map_while(|i| beep_at(i as f32 / 48000.0)).collect();
+        assert!((2.2..2.4).contains(&(sound.len() as f32 / 48000.0)));
+        assert!(sound[..23_000].iter().all(|v| *v == 0.0));
+        let peak = sound.iter().fold(0.0f32, |p, v| p.max(v.abs()));
+        assert!((0.45..=0.5).contains(&peak));
+        // No jumps between samples: those are clicks.
+        assert!(sound.windows(2).all(|w| (w[0] - w[1]).abs() < 0.1));
+    }
 
     #[test]
     fn matches_windows_bluetooth_output_names() {

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Devices::Bluetooth::Advertisement::{
     BluetoothLEAdvertisement, BluetoothLEAdvertisementReceivedEventArgs, BluetoothLEAdvertisementType as Kind,
-    BluetoothLEAdvertisementWatcher, BluetoothLEScanningMode,
+    BluetoothLEAdvertisementWatcher, BluetoothLEAdvertisementWatcherStatus as Status, BluetoothLEScanningMode,
 };
 use windows::Devices::Bluetooth::{BluetoothAddressType, BluetoothConnectionStatus, BluetoothDevice};
 use windows::Devices::Enumeration::DeviceInformation;
@@ -85,13 +85,28 @@ impl Picture {
 
 pub struct Radar {
     picture: Arc<Mutex<Picture>>,
-    watcher: BluetoothLEAdvertisementWatcher,
+    ears: Arc<Ears>,
     stop: Arc<AtomicBool>,
 }
 
+struct Ears(BluetoothLEAdvertisementWatcher);
+
 // The watcher is an agile WinRT object.
-unsafe impl Send for Radar {}
-unsafe impl Sync for Radar {}
+unsafe impl Send for Ears {}
+unsafe impl Sync for Ears {}
+
+impl Ears {
+    fn open(&self) -> bool {
+        self.0.Status().is_ok_and(|s| s == Status::Started)
+    }
+
+    /// Windows stops the watcher when Bluetooth is turned off, and does not start it again.
+    fn keep_open(&self) {
+        if self.0.Status().is_ok_and(|s| s != Status::Started && s != Status::Stopping) {
+            let _ = self.0.Start();
+        }
+    }
+}
 
 fn lock(picture: &Mutex<Picture>) -> MutexGuard<'_, Picture> {
     picture.lock().unwrap_or_else(|broken| broken.into_inner())
@@ -107,12 +122,19 @@ impl Radar {
         watcher.Received(&TypedEventHandler::new(move |_, event: &Option<BluetoothLEAdvertisementReceivedEventArgs>| {
             event.as_ref().map_or(Ok(()), |event| hear(event, &seen))
         }))?;
-        watcher.Start()?;
+        // Without Bluetooth this fails now and is tried again later.
+        let ears = Arc::new(Ears(watcher));
+        ears.keep_open();
 
         let stop = Arc::new(AtomicBool::new(false));
-        let (paired, ended) = (picture.clone(), stop.clone());
-        std::thread::spawn(move || follow_paired(&paired, &ended));
-        Ok(Self { picture, watcher, stop })
+        let (paired, listening, ended) = (picture.clone(), ears.clone(), stop.clone());
+        std::thread::spawn(move || follow_paired(&paired, &listening, &ended));
+        Ok(Self { picture, ears, stop })
+    }
+
+    /// Bluetooth is there and turned on.
+    pub fn listens(&self) -> bool {
+        self.ears.open()
     }
 
     pub fn heard(&self) -> HashMap<u16, Sighting> {
@@ -133,7 +155,7 @@ impl Radar {
 impl Drop for Radar {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        let _ = self.watcher.Stop();
+        let _ = self.ears.0.Stop();
     }
 }
 
@@ -172,16 +194,17 @@ fn read_advert(advert: &BluetoothLEAdvertisement) -> Result<Option<Heard>> {
 }
 
 /// Listing paired devices is slow, asking a known one whether it is connected is not.
-fn follow_paired(picture: &Mutex<Picture>, stop: &AtomicBool) {
-    let mut devices = Vec::new();
+fn follow_paired(picture: &Mutex<Picture>, ears: &Ears, stop: &AtomicBool) {
+    let mut devices = HashMap::new();
     for round in 0u32.. {
         if stop.load(Ordering::Relaxed) {
             return;
         }
+        ears.keep_open();
         if round % 8 == 0 {
-            devices = list_paired().unwrap_or(devices);
+            let _ = update_paired(&mut devices);
         }
-        let now = devices.iter().map(|(address, name, device): &(Address, String, BluetoothDevice)| {
+        let now = devices.values().map(|(address, name, device): &Known| {
             let connected = device.ConnectionStatus().is_ok_and(|s| s == BluetoothConnectionStatus::Connected);
             (address.tag(), Paired { address: *address, name: name.clone(), connected })
         });
@@ -191,14 +214,35 @@ fn follow_paired(picture: &Mutex<Picture>, stop: &AtomicBool) {
     }
 }
 
-fn list_paired() -> Result<Vec<(Address, String, BluetoothDevice)>> {
+type Known = (Address, String, BluetoothDevice);
+
+/// Opening a device costs far more than listing it, so only new ones are opened.
+fn update_paired(devices: &mut HashMap<String, Known>) -> Result<()> {
     let query = BluetoothDevice::GetDeviceSelectorFromPairingState(true)?;
-    let mut out = Vec::new();
+    let mut now = HashMap::new();
     for info in DeviceInformation::FindAllAsyncAqsFilter(&query)?.get()? {
-        let Ok(device) = BluetoothDevice::FromIdAsync(&info.Id()?)?.get() else { continue };
-        out.push((Address(device.BluetoothAddress()?), device.Name()?.to_string(), device));
+        // One broken device must not hide the others.
+        if let Ok((id, known)) = open_paired(&info, devices) {
+            now.insert(id, known);
+        }
     }
-    Ok(out)
+    *devices = now;
+    Ok(())
+}
+
+fn open_paired(info: &DeviceInformation, devices: &HashMap<String, Known>) -> Result<(String, Known)> {
+    let id = info.Id()?;
+    let key = id.to_string();
+    // The name can have been changed in Windows.
+    let name = info.Name()?.to_string();
+    let (address, device) = match devices.get(&key) {
+        Some((address, _, device)) => (*address, device.clone()),
+        None => {
+            let device = BluetoothDevice::FromIdAsync(&id)?.get()?;
+            (Address(device.BluetoothAddress()?), device)
+        }
+    };
+    Ok((key, (address, name, device)))
 }
 
 #[cfg(test)]

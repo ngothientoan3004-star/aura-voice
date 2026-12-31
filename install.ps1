@@ -5,6 +5,17 @@ $new = 'Aura Voice.exe', 'target\release\aura-voice.exe' | ForEach-Object { Join
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $new) { throw 'Aura Voice.exe is not next to this script.' }
 
+# The window needs Microsoft's WebView2. Windows 11 has it; an old Windows 10 may not.
+$id = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+$webview = "HKLM:\SOFTWARE\WOW6432Node\$id", "HKLM:\SOFTWARE\$id", "HKCU:\Software\$id" |
+    Where-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv }
+if (-not $webview) {
+    Write-Host 'Microsoft WebView2 Runtime is missing. Install the "Evergreen Bootstrapper" from this page, then run this script again:'
+    Write-Host 'https://developer.microsoft.com/microsoft-edge/webview2/'
+    if ([Environment]::UserInteractive) { Read-Host 'Press Enter to close' }
+    exit 1
+}
+
 $folder = Join-Path $env:LOCALAPPDATA 'Aura Voice'
 $app = Join-Path $folder 'Aura Voice.exe'
 

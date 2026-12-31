@@ -33,7 +33,8 @@ Switch both speakers on. When Windows has connected them, Aura Voice links them 
 2. **Blue** is a speaker that echoes it over Auracast. The ring around each speaker is its battery.
 3. **Volume and mute.** While linked, this one sets the level for the group; a receiving speaker also has its own buttons.
 4. **Media keys** for whatever is playing on the PC.
-5. **Unlink speakers** turns Auracast off on all of them.
+5. **Modes** you saved, and the button that saves a new one.
+6. **Unlink speakers** turns Auracast off on all of them.
 
 ### Choose which one transmits
 
@@ -41,6 +42,16 @@ Switch both speakers on. When Windows has connected them, Aura Voice links them 
 
 1. **Drag one speaker onto the other.** The one you drag transmits.
 2. Or press **Link speakers**: the main speaker chosen in Settings transmits.
+
+### Modes: what are you listening to?
+
+A mode keeps the volume, the equalizer and the transmitting speaker. One click brings them back.
+
+![The modes window, with numbers](docs/guide-modes.jpg)
+
+1. Set the speakers the way you like, press **+ Mode** at the bottom and type a name: Music, Film, Podcast...
+2. **Save mode.** Saving under the same name replaces the old one.
+3. **Delete** what you no longer use.
 
 ### Equalizer and speaker options
 
@@ -53,6 +64,7 @@ Click a speaker to open its panel.
 3. **Transmit from here** makes this speaker the transmitting one.
 4. **Turn off Auracast** takes only this speaker out of the group.
 5. **Disconnect audio** frees the speaker for a phone. The app leaves it alone until you connect it again.
+6. **Find this speaker** beeps on it. Linked speakers beep together.
 
 **A linked Go 4 ignores equalizer changes.** Pick a preset, then press the Auracast button on the speaker once: the app sets the
 preset and links the speakers again.
@@ -73,6 +85,9 @@ preset and links the speakers again.
 |---|---|
 | "... is not accepting control right now" | Press the Auracast button on that speaker once, or switch it off and on |
 | A speaker is on but not listed | Check that Windows shows it as connected, then press **Refresh** |
+| Two speakers have the same name | Windows and the app tell sound outputs apart by name. Rename one speaker in Windows' Bluetooth settings |
+| The app says Bluetooth is off | Turn it on in Windows; the app notices within seconds |
+| `install.ps1` reports missing WebView2 | Install the WebView2 Runtime from the address it shows; usually only an old Windows 10 lacks it |
 | The Go 4 stops transmitting | It does so about 10 s after the PC goes silent, and starts again with the next sound |
 | Linking takes long after a crash | A speaker can refuse control for about 20 s after a cut connection. The app keeps trying |
 
@@ -91,6 +106,10 @@ The 37 products in the JBL Portable app's list are recognised by name and colour
 
 The equalizer works on the Go 4 and Go 5. The Grip, Flip Essential 3 SE and Charge Essential 3 SE use the Go 5 format, not tested.
 Other models have none, because their format was never tried on a real speaker.
+
+All 37 models, and every pair of them, are run through the tests with made-up adverts and connections. That shows that the app offers
+the right things for each and does not fail; it does not show how the real speaker answers. If yours works, or does not, please open an
+[issue](../../issues) with its name and the text of the **Log**. Speakers of other brands only show their battery level.
 
 ## Build
 

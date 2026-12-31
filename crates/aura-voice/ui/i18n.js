@@ -61,6 +61,30 @@ const VI = {
   "Locked: press the speaker's Auracast button once": "Đang khóa: bấm nút Auracast trên loa một lần",
   "Not read from the speaker yet": "Chưa đọc được từ loa",
   "Linked: pick a preset, then press the speaker's Auracast button once": "Đang ghép: chọn một kiểu EQ, rồi bấm nút Auracast trên loa một lần",
+  "Bluetooth is off": "Bluetooth đang tắt",
+  "Turn it on in Windows, or plug in a Bluetooth adapter.": "Hãy bật Bluetooth trong Windows, hoặc cắm bộ thu Bluetooth.",
+  "Open each speaker and turn on PartyBoost to play together.": "Mở từng loa rồi bật PartyBoost để cùng phát.",
+  "These speakers cannot be linked with each other.": "Các loa này không ghép được với nhau.",
+  "Turn on a second PartyBoost speaker to play together.": "Bật thêm một loa PartyBoost nữa để cùng phát.",
+  "This model cannot be linked with another speaker.": "Mẫu loa này không ghép được với loa khác.",
+  "Two speakers have the same name. Rename one in Windows, so that each gets its own volume.": "Có hai loa trùng tên. Hãy đổi tên một loa trong Windows để chỉnh âm lượng riêng từng loa.",
+  // Scenes, finding a speaker
+  "Modes": "Chế độ", "Mode": "Chế độ",
+  "A mode keeps the volume, the equalizer and the transmitting speaker. One click brings them back.": "Mỗi chế độ nhớ âm lượng, EQ và loa phát. Bấm một lần là các loa trở lại như lúc lưu.",
+  "What are you listening to?": "Bạn đang nghe gì?",
+  "Music, a film, a podcast...": "Nhạc, phim, podcast...",
+  "Save mode": "Lưu chế độ",
+  "Delete": "Xóa",
+  "transmits": "phát", "muted": "tắt tiếng", "own equalizer": "EQ tự chỉnh",
+  "Setting the mode...": "Đang chuyển chế độ...",
+  "The mode is set": "Đã chuyển chế độ",
+  "Mode saved": "Đã lưu chế độ",
+  "Give the mode a name first.": "Bạn đặt tên cho chế độ trước nhé.",
+  "Turn on a speaker first: a mode keeps what the speakers do now.": "Hãy bật loa trước: chế độ sẽ nhớ trạng thái hiện tại của loa.",
+  "This mode is no longer in the list.": "Chế độ này không còn trong danh sách.",
+  "Find this speaker": "Tìm loa này",
+  "Plays a short sound on this speaker": "Phát một tiếng ngắn trên loa này",
+  "Playing a sound...": "Đang phát tiếng tìm loa...",
   // Log, settings
   "Bluetooth log": "Nhật ký Bluetooth",
   "Close": "Đóng",
@@ -143,11 +167,19 @@ const VI = {
 
 // Texts with a name, a number or another text inside. $1, $2... are translated themselves.
 const VI_PATTERNS = [
+  [/^There is room for (\d+) modes\. Delete one first\.$/, "Chỉ lưu được $1 chế độ. Bạn xóa bớt một chế độ trước nhé."],
+  [/^(.+) is off$/, "$1 đang tắt"],
+  [/^(.+) is not connected to this PC$/, "$1 chưa nối với máy này"],
+  [/^(.+) takes its own equalizer only while the speakers are apart$/, "$1 chỉ nhận EQ tự chỉnh khi các loa đang tách rời"],
+  [/^(.+) played the sound$/, "$1 vừa phát tiếng"],
+  [/^The sound went to (.+)\. Linked speakers play it together\.$/, "Tiếng đã phát ra $1. Các loa đang ghép cùng phát."],
+  [/^(.+) is muted\. Turn its volume up first\.$/, "$1 đang tắt tiếng. Hãy tăng âm lượng trước."],
   [/^it refused (.+)$/, "loa từ chối $1"],
   [/^it did not answer (.+)$/, "loa không trả lời về $1"],
   [/^it has no preset called (.+)$/, "loa không có kiểu EQ $1"],
   [/^(JBL [^:]+): (it .+)$/, "$1: $2"],
-  [/^(.+) speaks, (.+) echoes$/, "$1 cất tiếng, $2 vọng lại"],
+  [/^(.+) are on$/, "$1 đang bật"],
+  [/^(.+) speaks, (.+) echo(?:es)?$/, "$1 cất tiếng, $2 vọng lại"],
   [/^(.+) cannot hear (.+) yet$/, "$1 chưa nghe thấy $2"],
   [/^(.+) is linked with (.+)$/, "$1 đã ghép với $2"],
   [/^(\d+) speakers are apart$/, "$1 loa còn tách rời"],
@@ -226,7 +258,7 @@ function setLanguage(lang) {
 function translateNode(node) {
   if (node.nodeType === Node.TEXT_NODE) {
     const tag = node.parentElement?.tagName;
-    if (tag === "SCRIPT" || tag === "STYLE" || node.parentElement?.closest("#logBody")) return;
+    if (tag === "SCRIPT" || tag === "STYLE" || node.parentElement?.closest("#logBody, .own")) return;
     const vi = translate(node.data);
     if (vi !== null) node.data = node.data.match(/^\s*/)[0] + vi + node.data.match(/\s*$/)[0];
     return;

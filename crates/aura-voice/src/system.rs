@@ -9,10 +9,14 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY,
     VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK,
 };
-use windows::Win32::UI::WindowsAndMessaging::MB_ICONASTERISK;
+use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONASTERISK, MB_ICONERROR};
 
 const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 const NAME: PCWSTR = w!("Aura Voice");
+
+pub fn show_error(text: &str) {
+    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("Aura Voice"), MB_ICONERROR) };
+}
 
 pub fn starts_with_windows() -> bool {
     unsafe { RegGetValueW(HKEY_CURRENT_USER, RUN, NAME, RRF_RT_REG_SZ, None, None, None) }.is_ok()

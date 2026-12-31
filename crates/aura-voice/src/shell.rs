@@ -55,6 +55,11 @@ pub fn run() {
             commands::link,
             commands::unlink,
             commands::set_mode,
+            commands::scenes,
+            commands::save_scene,
+            commands::delete_scene,
+            commands::play_scene,
+            commands::locate,
             commands::set_preset,
             commands::set_bands,
             commands::set_tone,
@@ -72,8 +77,12 @@ pub fn run() {
             commands::close_alert,
             commands::to_tray,
         ])
-        .build(tauri::generate_context!())
-        .expect("Aura Voice cannot start");
+        .build(tauri::generate_context!());
+    let app = match app {
+        Ok(app) => app,
+        // Without this the app would vanish without a word: it has no console.
+        Err(e) => return system::show_error(&format!("Aura Voice cannot start.\n\n{e}")),
+    };
 
     app.run(|app, event| match event {
         RunEvent::ExitRequested { code: None, api, .. } => {

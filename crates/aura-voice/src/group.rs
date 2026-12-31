@@ -142,13 +142,49 @@ impl Patience {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cards::tests::{linked, pair, GO4, GO5};
+    use crate::cards::tests::{here, linked, pair, GO4, GO5};
 
     fn plan(cards: &[Card], output: Option<&str>, main: &str) -> Plan {
         match advise(cards, output, main) {
             Advice::Link(plan) => plan,
             other => panic!("{other:?}"),
         }
+    }
+
+    /// Every two models somebody could own, on and connected: what would the app do with them?
+    #[test]
+    fn any_two_models_are_linked_only_when_both_have_auracast() {
+        use aura_link::models::MODELS;
+        let mut linked = 0;
+        for a in MODELS {
+            for b in MODELS {
+                let cards = [here(1, a.id), here(2, b.id)];
+                let both = a.auracast() && b.auracast();
+                let advice = advise(&cards, None, "");
+                assert_eq!(matches!(advice, Advice::Link(_)), both, "{} + {}", a.name, b.name);
+                assert_eq!(plan_with(&cards, 1).is_some(), both, "{} + {}", a.name, b.name);
+                if let Advice::Link(plan) = advice {
+                    linked += 1;
+                    let sender = if plan.sender == 1 { a } else { b };
+                    let older = |m: &aura_link::models::Model| m.protocol == aura_link::models::Protocol::Aa;
+                    assert!(older(sender) || !(older(a) || older(b)), "the older generation sends: {} + {}", a.name, b.name);
+                    assert!(plan.receivers.len() == 1 && plan.silence.is_empty());
+                }
+            }
+        }
+        assert_eq!(linked, 15 * 15);
+    }
+
+    #[test]
+    fn three_speakers_get_one_sender_and_a_late_one_joins() {
+        let mut cards = vec![here(1, 0x20E4), here(2, 0x2107), here(3, 0x2168)];
+        let first = plan(&cards, Some("Speakers (JBL Flip 7)"), "");
+        assert_eq!((first.sender, first.receivers), (2, vec![1, 3]));
+        for (card, role) in cards.iter_mut().zip([Role::Receiver, Role::Sender, Role::Alone]) {
+            (card.role, card.auracast) = (role, role != Role::Alone);
+        }
+        let late = plan(&cards, None, "JBL Flip 7");
+        assert_eq!(late, Plan { sender: 2, start_sender: false, silence: vec![], receivers: vec![3] });
     }
 
     #[test]

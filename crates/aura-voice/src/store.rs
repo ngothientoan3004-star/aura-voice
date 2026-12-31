@@ -1,5 +1,6 @@
 //! What is kept between two starts (settings and known speakers), and the log.
 
+use crate::scenes::Scene;
 use aura_link::address::Address;
 use aura_link::control::Eq;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -83,6 +84,7 @@ pub struct Store {
     dir: PathBuf,
     settings: Mutex<Settings>,
     speakers: Mutex<BTreeMap<u16, Saved>>,
+    scenes: Mutex<Vec<Scene>>,
     log: Mutex<VecDeque<Entry>>,
 }
 
@@ -99,6 +101,7 @@ fn read<T: DeserializeOwned>(file: &Path) -> Option<T> {
 }
 
 const SPEAKERS: &str = "speakers.json";
+const SCENES: &str = "scenes.json";
 const SPEAKERS_BEFORE_1_3: &str = "saved_devices.json";
 
 impl Store {
@@ -109,11 +112,12 @@ impl Store {
         let known = list.into_iter().filter_map(|v| serde_json::from_value::<Saved>(v).ok());
         let speakers = known.filter(|s| s.tag != 0).map(|s| (s.tag, s)).collect();
         let settings = read(&dir.join("settings.json")).unwrap_or_default();
+        let scenes = read(&dir.join(SCENES)).unwrap_or_default();
         let log = dir.join("aura-voice.log");
         if std::fs::metadata(&log).is_ok_and(|m| m.len() > 512 * 1024) {
             let _ = std::fs::remove_file(&log);
         }
-        Self { dir, settings: Mutex::new(settings), speakers: Mutex::new(speakers), log: Mutex::default() }
+        Self { dir, settings: Mutex::new(settings), speakers: Mutex::new(speakers), scenes: Mutex::new(scenes), log: Mutex::default() }
     }
 
     pub fn settings(&self) -> Settings {
@@ -124,6 +128,19 @@ impl Store {
         self.write("settings.json", &new)?;
         *lock(&self.settings) = new;
         Ok(())
+    }
+
+    pub fn scenes(&self) -> Vec<Scene> {
+        lock(&self.scenes).clone()
+    }
+
+    pub fn change_scenes(&self, change: impl FnOnce(&mut Vec<Scene>) -> Result<(), String>) -> Result<Vec<Scene>, String> {
+        let mut scenes = lock(&self.scenes);
+        let mut new = scenes.clone();
+        change(&mut new)?;
+        self.write(SCENES, &new)?;
+        scenes.clone_from(&new);
+        Ok(new)
     }
 
     pub fn speakers(&self) -> BTreeMap<u16, Saved> {
@@ -210,6 +227,9 @@ mod tests {
         store.change_speakers(|_| {});
         assert!(!dir.join(SPEAKERS).exists());
         assert_eq!((store.settings().main_speaker.as_str(), store.settings().auto_auracast), ("JBL Go 4", true));
+        store.change_scenes(|l| crate::scenes::put(l, Scene { name: "Film".into(), ..Default::default() })).unwrap();
+        assert!(store.change_scenes(|l| { l.clear(); Err("no".into()) }).is_err());
+        assert_eq!(Store::open(dir.clone()).scenes()[0].name, "Film");
         store.log("INFO", "TEST", "hello");
         assert!(std::fs::read_to_string(dir.join("aura-voice.log")).unwrap().ends_with("[INFO] [TEST] hello\n"));
         let _ = std::fs::remove_dir_all(dir);

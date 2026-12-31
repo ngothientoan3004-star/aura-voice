@@ -96,6 +96,25 @@ mod tests {
         assert_eq!(from_service_data(&[0x68, 0x21]), None);
     }
 
+    /// Adverts of every model, made up in the two known layouts, cut short and with odd values.
+    #[test]
+    fn adverts_of_every_model_are_read_and_broken_ones_do_no_harm() {
+        for m in crate::models::MODELS {
+            let [lo, hi] = m.id.to_le_bytes();
+            for flags in 0..=255u8 {
+                let old = [lo, hi, 0x01, flags, 0, 0, 0x34, 0x12, 0x02, 0];
+                let Some(Heard::Speaker(a)) = from_company_data(&old) else { panic!("{}", m.name) };
+                assert!(a.model == m.id && a.tag == 0x1234 && a.battery.is_some_and(|b| (5..=100).contains(&b)));
+                let new = [lo, hi, 0x01, flags, 0, 0x34, 0x12, 0x34, 0x12, 0, 0, 0, 0, 0, 0xB2, 0];
+                let b = from_service_data(&new).unwrap();
+                assert!(b.model == m.id && b.tag == 0x1234 && b.battery.is_none());
+                for cut in 0..old.len() {
+                    let _ = (from_company_data(&old[..cut]), from_service_data(&new[..cut]));
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_broadcast_is_not_a_speaker() {
         let mut data = vec![0; 16];

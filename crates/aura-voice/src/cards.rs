@@ -272,6 +272,37 @@ pub mod tests {
     }
 
     #[test]
+    fn every_model_gets_a_sensible_card() {
+        for m in models::MODELS {
+            let card = here(1, m.id);
+            assert_eq!((card.model, card.name.as_str()), (m.name, m.name));
+            assert!(card.online && card.audio && card.battery.is_some(), "{}", m.name);
+            // Nothing is offered that the speaker does not have.
+            assert_eq!((card.can_auracast, card.can_partyboost), (m.auracast(), m.partyboost()), "{}", m.name);
+            assert_eq!(card.is_member(), m.auracast(), "{}", m.name);
+            let twin = Card { role: Role::Receiver, auracast: true, ..card };
+            assert_eq!(twin.eq_must_wait(), m.name == "JBL Go 4", "{}", m.name);
+        }
+        let unknown = here(1, 0x7777);
+        assert!(!unknown.can_auracast && unknown.eq_kind == EqKind::Unknown && unknown.battery.is_some());
+    }
+
+    #[test]
+    fn a_renamed_speaker_keeps_its_model_and_gets_the_new_name() {
+        let renamed = Paired { name: "Loa phòng khách".into(), ..windows(0x2107, true) };
+        let (heard, paired) = (HashMap::from([(1, sighting(0x2107))]), HashMap::from([(1, renamed)]));
+        let card = build(&Sources { heard: &heard, paired: &paired, saved: &BTreeMap::new(), notes: &HashMap::new() }).remove(0);
+        assert_eq!((card.name.as_str(), card.model, card.audio), ("Loa phòng khách", "JBL Flip 7", true));
+    }
+
+    #[test]
+    fn two_speakers_of_one_model_keep_their_own_cards() {
+        let (heard, paired) = ([1, 2].map(|id| (id, sighting(0x20E4))).into(), [1, 2].map(|id| (id, windows(0x20E4, true))).into());
+        let cards = build(&Sources { heard: &heard, paired: &paired, saved: &BTreeMap::new(), notes: &HashMap::new() });
+        assert_eq!(cards.len(), 2);
+    }
+
+    #[test]
     fn the_newest_word_decides_the_role() {
         let facts = |role, on, at| Facts { role: Some(role), auracast: Some(on), role_at: Some(at), ..Default::default() };
         // Turned off; the last advert is from before that.
