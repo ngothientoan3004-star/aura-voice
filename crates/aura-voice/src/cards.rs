@@ -59,6 +59,8 @@ pub struct Card {
     pub silent: bool,
     /// Whether a receiver hears its sender, if known.
     pub hears: Option<bool>,
+    /// Its Auracast broadcast is heard by this PC, whatever it says about its role.
+    pub on_air: bool,
     pub battery: Option<Charge>,
     pub firmware: Option<String>,
     pub tone: Option<bool>,
@@ -140,6 +142,7 @@ fn card(id: u16, from: &Sources) -> Card {
         can_partyboost: model.partyboost(),
         silent: false,
         hears: fresh.filter(|_| role == Role::Receiver).and_then(|s| s.advert.hears),
+        on_air: fresh.is_some_and(Sighting::on_air),
         battery: charge(note, fresh.and_then(|s| s.advert.battery), saved),
         firmware: facts.firmware.clone().or(saved.and_then(|s| s.firmware.clone())),
         tone: facts.tone.or(saved.and_then(|s| s.tone)),

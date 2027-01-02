@@ -36,9 +36,14 @@ impl Sighting {
     /// Role, Auracast on, and when that was heard. A Go 5 tells its role only by broadcasting.
     pub fn role(&self) -> Option<(Role, bool, Instant)> {
         match self.broadcast_at {
-            Some(at) if at.elapsed() < BROADCAST_ENDED => Some((Role::Sender, true, at)),
+            Some(at) if self.on_air() => Some((Role::Sender, true, at)),
             _ => self.advert.role.map(|role| (role, self.advert.auracast_on, self.at)),
         }
+    }
+
+    /// Its broadcast is there, whatever its adverts say.
+    pub fn on_air(&self) -> bool {
+        self.broadcast_at.is_some_and(|at| at.elapsed() < BROADCAST_ENDED)
     }
 
     pub fn last_heard(&self) -> Instant {

@@ -77,10 +77,12 @@ async fn keep_linked(app: AppHandle, hub: Arc<Hub>) {
             hub.store.log("INFO", "AUTO", format!("The group fell apart: {fix:?}"));
             match fix {
                 Some(Repair::Rejoin(deaf)) => {
-                    for id in deaf {
-                        let _ = hub.restart_auracast(id).await;
+                    let sender = cards.iter().find(|c| c.role == Role::Sender).map(|c| c.id);
+                    if let Some(sender) = sender {
+                        revive(&app, &hub, sender, &deaf, false).await;
                     }
                 }
+                Some(Repair::Restart(sender, deaf)) => revive(&app, &hub, sender, &deaf, true).await,
                 Some(Repair::Link(plan)) => drop(link(&hub, &plan).await),
                 None => {}
             }
@@ -111,6 +113,13 @@ async fn link(hub: &Arc<Hub>, plan: &Plan) -> Result<(), String> {
         hub.store.log("ERR", "AUTO", e.clone());
     }
     result
+}
+
+async fn revive(app: &AppHandle, hub: &Hub, sender: u16, deaf: &[u16], sender_first: bool) {
+    if let Err(e) = hub.revive(sender, deaf, sender_first).await {
+        hub.store.log("ERR", "AUTO", e.clone());
+        notice(app, e, true);
+    }
 }
 
 fn waiting_eq(hub: &Hub, card: &Card) -> Option<String> {

@@ -68,6 +68,8 @@ pub enum Repair {
     Link(Plan),
     /// These receivers do not hear the sender although it is on the air.
     Rejoin(Vec<u16>),
+    /// The sender says that it sends, but its broadcast has stopped, and these receivers hear nothing.
+    Restart(u16, Vec<u16>),
 }
 
 pub fn repair(cards: &[Card], output: Option<&str>, main: &str) -> Option<Repair> {
@@ -75,9 +77,13 @@ pub fn repair(cards: &[Card], output: Option<&str>, main: &str) -> Option<Repair
         return Some(Repair::Link(plan));
     }
     let members = ready(cards);
-    let on_air = members.iter().any(|c| c.role == Role::Sender && !c.silent);
+    let sender = members.iter().find(|c| c.role == Role::Sender && !c.silent)?;
     let deaf: Vec<u16> = members.iter().filter(|c| c.hears == Some(false)).map(|c| c.id).collect();
-    (on_air && !deaf.is_empty()).then_some(Repair::Rejoin(deaf))
+    match (deaf.is_empty(), sender.on_air) {
+        (true, _) => None,
+        (false, true) => Some(Repair::Rejoin(deaf)),
+        (false, false) => Some(Repair::Restart(sender.id, deaf)),
+    }
 }
 
 /// Whether the speakers still have to be linked since they connected.
@@ -231,6 +237,9 @@ mod tests {
         let mut cards = linked();
         assert_eq!(repair(&cards, None, ""), None, "unknown is not broken");
         cards[1].hears = Some(false);
+        // Seen on a Go 4: it says "sending", but nothing is on the air. Restarting the Go 5 never helps.
+        assert_eq!(repair(&cards, None, ""), Some(Repair::Restart(GO4, vec![GO5])));
+        cards[0].on_air = true;
         assert_eq!(repair(&cards, None, ""), Some(Repair::Rejoin(vec![GO5])));
         cards[0].silent = true;
         assert_eq!(repair(&cards, None, ""), None, "nothing to hear while the PC is silent");

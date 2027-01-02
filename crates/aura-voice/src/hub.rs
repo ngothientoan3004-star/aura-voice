@@ -344,6 +344,41 @@ impl Hub {
         self.set_mode(id, Mode::Auracast).await
     }
 
+    /// Makes deaf receivers hear their sender again. What is most likely stuck is restarted first, and
+    /// the other side only when that did not help.
+    pub async fn revive(&self, sender: u16, deaf: &[u16], sender_first: bool) -> Result<(), String> {
+        let _turn = self.linking.lock().await;
+        let name = self.card(sender)?.name;
+        // Turned on without sound, it would look for another sender.
+        let _sound = volume::KeepAudioRunning::start(&name);
+        let mut result = Ok(());
+        for restart_sender in [sender_first, !sender_first] {
+            // The user took the speakers apart in the meantime.
+            if self.user_unlinked.load(SeqCst) {
+                return Ok(());
+            }
+            result = if restart_sender {
+                self.store.log("INFO", "AUTO", format!("Starting the broadcast of {name} again"));
+                self.restart_auracast(sender).await.map(drop)
+            } else {
+                let mut joined = Ok(());
+                for id in deaf {
+                    joined = joined.and(self.restart_auracast(*id).await.map(drop));
+                }
+                joined
+            };
+            let mut all_hear = true;
+            for id in deaf {
+                all_hear &= self.hears(*id, 8).await;
+            }
+            if all_hear && result.is_ok() {
+                self.store.log("INFO", "AUTO", "Everybody hears the sender again");
+                return Ok(());
+            }
+        }
+        result.and(Err(format!("The other speaker still does not hear {name}. Press the Auracast button on {name} once.")))
+    }
+
     pub async fn link(self: &Arc<Self>, plan: &Plan, by_user: bool) -> Result<String, String> {
         let _turn = self.linking.lock().await;
         let started = Instant::now();

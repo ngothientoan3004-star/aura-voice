@@ -217,6 +217,7 @@ const VI_PATTERNS = [
   [/^(.+) keeps transmitting\. Press its Auracast button once, then link again\.$/, "$1 vẫn đang phát. Bấm nút Auracast trên loa này một lần, rồi ghép lại."],
   [/^(.+) keeps looking for another speaker instead of transmitting\. Press its Auracast button once, then link again\.$/, "$1 cứ tìm loa khác chứ không phát. Bấm nút Auracast trên loa một lần rồi ghép lại."],
   [/^(.+) did not join (.+)\. Press its Auracast button once\.$/, "$1 chưa vào nhóm của $2. Bấm nút Auracast trên loa một lần."],
+  [/^The other speaker still does not hear (.+)\. Press the Auracast button on .+ once\.$/, "Loa kia vẫn chưa nghe được $1. Bấm nút Auracast trên $1 một lần."],
   [/^(.+) is not connected to this PC\. Use "Connect audio" on its card first\.$/, "$1 chưa nối với máy này. Hãy bấm “Nối âm thanh” trên thẻ của loa trước."],
   [/^(.+) is not a sound output of this PC right now \(connect it in Windows Bluetooth settings\)\.$/, "$1 hiện không phải đầu ra âm thanh của máy (hãy nối loa trong cài đặt Bluetooth của Windows)."],
   [/^No Windows sound output found for (.+)\. Pair it in Windows Bluetooth settings first\.$/, "Windows chưa có đầu ra âm thanh cho $1. Hãy ghép đôi loa trong cài đặt Bluetooth trước."],
