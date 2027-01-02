@@ -88,7 +88,8 @@ preset and links the speakers again.
 | Two speakers have the same name | Windows and the app tell sound outputs apart by name. Rename one speaker in Windows' Bluetooth settings |
 | The app says Bluetooth is off | Turn it on in Windows; the app notices within seconds |
 | `install.ps1` reports missing WebView2 | Install the WebView2 Runtime from the address it shows; usually only an old Windows 10 lacks it |
-| The Go 4 stops transmitting | It does so about 10 s after the PC goes silent, and starts again with the next sound |
+| The speakers stop after a long pause | The app keeps the group on the air for 10 minutes after the last sound. After that the Go 4 rests, and starts again with the next sound |
+| One speaker of a group falls silent | The app notices it within about 15 s and starts the stuck speaker again. The music can drop out for a few seconds |
 | Linking takes long after a crash | A speaker can refuse control for about 20 s after a cut connection. The app keeps trying |
 
 **Log** at the top of the window shows every step; the file is `%APPDATA%\Aura Voice\aura-voice.log`.

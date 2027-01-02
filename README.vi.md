@@ -88,7 +88,8 @@ Bấm vào một loa để mở bảng của loa đó.
 | Có hai loa trùng tên | Windows và app tìm loa theo tên khi chỉnh âm lượng. Đổi tên một loa trong cài đặt Bluetooth của Windows |
 | App báo Bluetooth đang tắt | Bật Bluetooth trong Windows, app tự nhận lại sau vài giây |
 | `install.ps1` báo thiếu WebView2 | Cài WebView2 Runtime theo đường dẫn hiện ra, thường chỉ Windows 10 cũ mới thiếu |
-| Go 4 ngừng phát | Loa tự ngừng khoảng 10 giây sau khi máy tính im tiếng, có tiếng là phát lại |
+| Loa nghỉ sau khi dừng nhạc lâu | App giữ nhóm loa hoạt động trong 10 phút sau tiếng cuối cùng. Sau đó Go 4 tạm nghỉ, có tiếng là phát lại |
+| Một loa trong nhóm bị mất tiếng | App tự nhận ra sau khoảng 15 giây và khởi động lại loa bị kẹt. Nhạc có thể ngắt vài giây |
 | Ghép lâu sau khi app bị tắt ngang | Loa có thể từ chối điều khiển khoảng 20 giây. App vẫn tiếp tục thử |
 
 Nhật ký ở góc trên ghi từng bước; file nằm ở `%APPDATA%\Aura Voice\aura-voice.log`.
