@@ -30,6 +30,8 @@ pub struct Hub {
     radar: Radar,
     desks: Mutex<HashMap<u16, Arc<Desk>>>,
     quiet: Mutex<QuietGroup>,
+    /// The sender that is kept on the air, see `group::Hold`.
+    held: Mutex<Option<(String, volume::KeepAudioRunning)>>,
     pub headsets: Mutex<Vec<Headset>>,
     /// Held while speakers are being linked or taken apart.
     pub linking: Turn<()>,
@@ -90,6 +92,7 @@ impl Hub {
             radar,
             desks: Mutex::default(),
             quiet: Mutex::default(),
+            held: Mutex::default(),
             headsets: Mutex::default(),
             linking: Turn::new(()),
             user_unlinked: AtomicBool::new(false),
@@ -337,6 +340,21 @@ impl Hub {
         }
     }
 
+    /// Keeps this speaker on the air, and lets any other one go.
+    pub fn hold(&self, sender: Option<String>) {
+        let mut held = lock(&self.held);
+        if held.as_ref().map(|(name, _)| name) != sender.as_ref() {
+            *held = sender.map(|name| {
+                let stream = volume::KeepAudioRunning::start(&name);
+                (name, stream)
+            });
+        }
+    }
+
+    fn is_on_air(&self, id: u16) -> bool {
+        self.radar.heard().get(&id).is_some_and(|s| s.on_air())
+    }
+
     /// Off and on again, with the pause the speakers need to notice.
     pub async fn restart_auracast(&self, id: u16) -> Result<Outcome, String> {
         self.set_mode(id, Mode::Off).await?;
@@ -384,6 +402,7 @@ impl Hub {
         let started = Instant::now();
         // From here on only what the speakers report counts.
         lock(&self.quiet).forget();
+        self.hold(None);
         let cards = self.cards();
         let name = |id| cards.iter().find(|c| c.id == id).map_or("The speaker", |c| c.name.as_str());
         let sender = plan.sender;
@@ -452,20 +471,27 @@ impl Hub {
         }
 
         for id in plan.receivers.iter().filter(|id| !follows.contains(id)) {
-            self.join(*id, name(*id), sender_name).await?;
+            self.join(*id, name(*id), sender, sender_name).await?;
         }
         let done = format!("Speakers linked: {sender_name} transmits");
         self.store.log("INFO", "LINK", format!("{done} (confirmed in {:.1} s)", started.elapsed().as_secs_f32()));
         Ok(done)
     }
 
-    async fn join(&self, id: u16, name: &str, sender: &str) -> Result<(), String> {
+    async fn join(&self, id: u16, name: &str, sender_id: u16, sender: &str) -> Result<(), String> {
         let mut outcome = self.set_mode(id, Mode::Auracast).await?;
         for last in [false, false, true] {
             let joined = outcome.role == Some(Role::Receiver) || self.becomes(id, Role::Receiver, 6).await;
             // A Go 5 that was still on ignores "on" and stays silent: only off and on again helps.
-            if joined && (last || self.hears(id, 5).await) {
+            if joined && self.hears(id, 5).await {
                 return Ok(());
+            }
+            // A Go 4 can say that it sends without being on the air. The receiver is not to blame then.
+            if joined && !last && !self.is_on_air(sender_id) {
+                self.store.log("INFO", "LINK", format!("{sender} is not on the air: starting it again"));
+                if self.restart_auracast(sender_id).await.is_ok() {
+                    continue;
+                }
             }
             if !last {
                 self.store.log("INFO", "LINK", format!("{name} does not play along yet: joining again"));
@@ -541,6 +567,7 @@ impl Hub {
     pub async fn unlink(&self) -> Result<String, String> {
         self.user_unlinked.store(true, SeqCst);
         let _turn = self.linking.lock().await;
+        self.hold(None);
         let mut group: Vec<Card> = self.cards().into_iter().filter(|c| c.is_member() && c.located && c.is_grouped()).collect();
         // The sender last: receivers that lose it start searching.
         group.sort_by_key(|c| c.role == Role::Sender);

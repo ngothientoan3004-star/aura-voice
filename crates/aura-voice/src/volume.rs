@@ -179,8 +179,11 @@ mod imp {
             let stop = Arc::new(AtomicBool::new(false));
             let (flag, name) = (stop.clone(), speaker_name.to_string());
             std::thread::spawn(move || {
-                if let Err(e) = play_silence(&name, &flag) {
-                    tracing::warn!("Silent stream on {name}: {e}");
+                // A speaker that has just connected has no output yet, and a lost one comes back.
+                while !flag.load(Ordering::Relaxed) {
+                    if play_silence(&name, &flag).is_err() {
+                        std::thread::sleep(std::time::Duration::from_millis(700));
+                    }
                 }
             });
             Self(stop)

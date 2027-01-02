@@ -1,7 +1,7 @@
 //! Everything that happens without a click.
 
 use crate::cards::Card;
-use crate::group::{advise, pause_after, repair, Advice, Gate, Patience, Plan, Repair};
+use crate::group::{advise, pause_after, repair, Advice, Gate, Hold, Patience, Plan, Repair};
 use crate::hub::Hub;
 use crate::store::lock;
 use crate::{shell, volume};
@@ -18,6 +18,7 @@ use tokio::time::sleep;
 pub fn start(app: &AppHandle, hub: &Arc<Hub>) {
     tauri::async_runtime::spawn(tell_window(app.clone(), hub.clone()));
     tauri::async_runtime::spawn(keep_linked(app.clone(), hub.clone()));
+    tauri::async_runtime::spawn(keep_on_air(hub.clone()));
     tauri::async_runtime::spawn(keep_control(app.clone(), hub.clone()));
     tauri::async_runtime::spawn(keep_audio(hub.clone()));
     tauri::async_runtime::spawn(follow_batteries(app.clone(), hub.clone()));
@@ -113,6 +114,17 @@ async fn link(hub: &Arc<Hub>, plan: &Plan) -> Result<(), String> {
         hub.store.log("ERR", "AUTO", e.clone());
     }
     result
+}
+
+async fn keep_on_air(hub: Arc<Hub>) {
+    let mut hold = Hold::default();
+    loop {
+        sleep(Duration::from_secs(1)).await;
+        // While speakers are being linked or taken apart, the old sender has to be able to stop.
+        if let Ok(_turn) = hub.linking.try_lock() {
+            hub.hold(hold.on(&hub.cards(), Instant::now(), volume::is_audible));
+        }
+    }
 }
 
 async fn revive(app: &AppHandle, hub: &Hub, sender: u16, deaf: &[u16], sender_first: bool) {

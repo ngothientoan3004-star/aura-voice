@@ -145,6 +145,32 @@ impl Patience {
     }
 }
 
+/// A Go 4 goes off the air when its sound pauses, and now and then it does not come back. Silence sent
+/// to it keeps the group together, for ten minutes after the last sound: it also keeps the PC awake.
+#[derive(Debug, Default)]
+pub struct Hold {
+    sender: Option<u16>,
+    last_sound: Option<Instant>,
+}
+
+impl Hold {
+    /// The speaker to keep on the air now.
+    pub fn on(&mut self, cards: &[Card], now: Instant, audible: impl Fn(&str) -> bool) -> Option<String> {
+        let members = || cards.iter().filter(|c| c.is_member());
+        let receivers = members().any(|c| c.role == Role::Receiver);
+        let sender = members().find(|c| c.audio && c.role == Role::Sender && !c.silent).filter(|_| receivers);
+        let Some(sender) = sender else {
+            *self = Self::default();
+            return None;
+        };
+        if self.sender.replace(sender.id) != Some(sender.id) || audible(&sender.name) {
+            self.last_sound = Some(now);
+        }
+        let recent = self.last_sound.is_some_and(|at| now.duration_since(at) < Duration::from_secs(600));
+        recent.then(|| sender.name.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,6 +286,26 @@ mod tests {
         g.came_back(1, s(5));
         g.came_back(1, s(16));
         assert!(g.came_back(2, s(17)));
+    }
+
+    #[test]
+    fn a_group_is_held_through_pauses_but_not_all_night() {
+        let t = Instant::now();
+        let s = |n| t + Duration::from_secs(n);
+        let (mut hold, go4) = (Hold::default(), Some("JBL Go 4".to_string()));
+        assert_eq!(hold.on(&pair(), s(0), |_| true), None, "no group yet");
+        assert_eq!(hold.on(&linked(), s(1), |_| false), go4, "a new group is held before the music starts");
+        assert_eq!(hold.on(&linked(), s(500), |_| true), go4);
+        assert_eq!(hold.on(&linked(), s(1099), |_| false), go4);
+        assert_eq!(hold.on(&linked(), s(1101), |_| false), None, "ten minutes of silence");
+        assert_eq!(hold.on(&linked(), s(1102), |_| true), go4, "the music is back");
+        let mut cards = linked();
+        cards[0].audio = false;
+        assert_eq!(hold.on(&cards, s(1103), |_| true), None, "it lost the PC's sound");
+        // The other speaker takes over: the old sender must be let go, or it never stops.
+        let mut cards = linked();
+        (cards[0].role, cards[1].role) = (Role::Receiver, Role::Sender);
+        assert_eq!(hold.on(&cards, s(5000), |_| false), Some("JBL Go 5".into()));
     }
 
     #[test]
